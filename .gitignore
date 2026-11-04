@@ -12,12 +12,23 @@ logs/
 data/x_nodule/
 data/nih_chestxray/
 data/processed_patches/
+data/processed/
+data/luna16_full_slices/
 data/mri_detection_synthetic/
+data/mri_dataset/
+data/mri_detection/
 data/raw/
 *.mhd
 *.raw
 *.tar.gz
 *.zip
+
+# Bulk visual dumps, conference manuscripts & uploaded draft PDFs
+Detection Results/6_Visual_Detection_Predictions/
+LNCS/
+overleaf/
+ieee.pdf
+Lung_Nodules_detection_conference.pdf
 
 # Training run weight checkpoints (Keep only best weights in Detection Results)
 yolov5/runs/
