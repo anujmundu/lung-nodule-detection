@@ -60,7 +60,12 @@ from ultralytics.utils.ops import (  # noqa: F401
     xyxy2xywhn,
 )
 from ultralytics.utils.patches import torch_load
-from ultralytics.utils.torch_utils import intersect_dicts, one_cycle  # noqa: F401
+from ultralytics.utils.torch_utils import one_cycle  # noqa: F401
+
+
+def intersect_dicts(da, db, exclude=()):
+    """Return matching state_dict entries between da and db, skipping keys containing exclude substrings."""
+    return {k: v for k, v in da.items() if k in db and not any(x in k for x in exclude) and v.shape == db[k].shape}
 
 from utils import TryExcept, emojis
 from utils.downloads import curl_download, gsutil_getsize
