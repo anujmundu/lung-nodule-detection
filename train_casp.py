@@ -18,6 +18,8 @@ def train_model(
     epochs=100,
     batch_size=8,
     imgsz=640,
+    hyp_path=None,
+    name=None,
 ):
     """
     Executes training pipeline for specified model variant and dataset modality.
@@ -56,9 +58,9 @@ def train_model(
         else:
             data_cfg = workspace_dir / "data" / "x_nodule_fixed.yaml"
 
-    hyp_cfg = workspace_dir / "data" / "hyp.casp.yaml"
+    hyp_cfg = Path(hyp_path) if hyp_path else (workspace_dir / "data" / "hyp.casp.yaml")
     data_stem = Path(data_cfg).stem.replace("_fixed", "").replace("_patches", "")
-    run_name = f"{model_variant}_{data_stem}_run"
+    run_name = name if name else f"{model_variant}_{data_stem}_run"
 
     cmd = [
         sys.executable,
@@ -87,13 +89,13 @@ def train_model(
 
     logs_dir = workspace_dir / "logs"
     logs_dir.mkdir(parents=True, exist_ok=True)
-    log_file = logs_dir / f"train_{model_variant}_{data_stem}.log"
+    log_file = logs_dir / f"train_{run_name}.log"
 
     print("\n========================================================")
     print(f"Launching Training: Model=[{model_variant.upper()}] Data=[{data_cfg.name}]")
-    print(f"Config: {model_cfg.name} | Resolution: {imgsz}x{imgsz}")
+    print(f"Config: {model_cfg.name} | Hyp: {hyp_cfg.name} | Resolution: {imgsz}x{imgsz}")
     print(
-        f"Hyperparameters: SGD (LR=0.1, Momentum=0.937, WeightDecay=0.0005, Epochs={epochs}, Batch={batch_size})"
+        f"Hyperparameters: SGD (Momentum=0.937, WeightDecay=0.0005, Epochs={epochs}, Batch={batch_size})"
     )
     print(f"Persistent Log File: {log_file}")
     print(f"Command: {' '.join(cmd)}")
@@ -151,6 +153,8 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=0, help="Epoch count (0 = use modality default)")
     parser.add_argument("--batch-size", type=int, default=0, help="Batch size (0 = use modality default)")
     parser.add_argument("--imgsz", type=int, default=0, help="Image resolution size (0 = use modality default)")
+    parser.add_argument("--hyp", type=str, default="", help="Optional hyperparameter YAML path")
+    parser.add_argument("--name", type=str, default="", help="Optional custom run name")
 
     args = parser.parse_args()
 
@@ -170,6 +174,10 @@ if __name__ == "__main__":
         kwargs["imgsz"] = args.imgsz
     if args.data:
         kwargs["data_path"] = args.data
+    if args.hyp:
+        kwargs["hyp_path"] = args.hyp
+    if args.name:
+        kwargs["name"] = args.name
 
     train_model(
         modality=modality,
