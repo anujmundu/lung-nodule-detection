@@ -44,6 +44,31 @@ def find_best_weights(model="casp", modality="x_nodule", workspace_dir=None):
             any_model_weights.sort(key=lambda x: x.stat().st_mtime, reverse=True)
             return any_model_weights[0]
 
+    detection_results_dir = workspace_dir / "Detection Results"
+    if detection_results_dir.exists():
+        m = model.lower()
+        mod = modality.lower()
+        if m == "casp":
+            modality_map = {
+                "x_nodule": "1_YOLOv5_CASP_X_Nodule_SOTA",
+                "nih": "2_YOLOv5_CASP_NIH_ChestXray_100Ep_SOTA",
+                "nih_chestxray": "2_YOLOv5_CASP_NIH_ChestXray_100Ep_SOTA",
+                "luna16": "3_YOLOv5_CASP_LUNA16_CT_Patches",
+            }
+            target_dir = modality_map.get(mod)
+        else:
+            ablation_map = {
+                "aspp": "4_Ablation_ASPP_Only",
+                "baseline": "4_Ablation_Baseline_YOLOv5s",
+                "cbam": "4_Ablation_CBAM_Only",
+                "cot3": "4_Ablation_CoT3_Only",
+            }
+            target_dir = ablation_map.get(m)
+        if target_dir:
+            candidate = detection_results_dir / target_dir / "weights" / "best.pt"
+            if candidate.exists():
+                return candidate
+
     static_weights = workspace_dir / "weights" / "casp" / "casp_xray_best.pt"
     return static_weights
 
