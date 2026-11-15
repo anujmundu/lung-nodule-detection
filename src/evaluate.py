@@ -44,34 +44,50 @@ def parse_trained_run_results(run_dir):
 
 def scan_all_trained_runs(runs_dir):
     """
-    Scans yolov5/runs/train directory and extracts metrics for the latest completed run per model & modality.
+    Scans yolov5/runs/train and Detection Results directories and extracts metrics for completed runs.
     """
     runs_dir = Path(runs_dir)
-    if not runs_dir.exists():
-        return {}
-
     all_runs = {}
-    for run_path in runs_dir.iterdir():
-        if run_path.is_dir():
-            parsed = parse_trained_run_results(run_path)
-            if parsed and parsed["Epochs"] > 0:
-                name = run_path.name.lower()
-                # Determine model and modality from folder name (e.g. casp_luna16_run8)
-                parts = name.split("_")
-                if len(parts) >= 2:
-                    model = parts[0].upper()
-                    modality = parts[1].upper()
-                    if modality == "X" and len(parts) >= 3 and parts[2] == "NODULE":
-                        modality = "X-NODULE"
-                    elif modality == "LUNA16":
-                        modality = "LUNA16"
-                    elif modality == "MRI":
-                        modality = "MRI"
 
-                    key = (model, modality)
-                    # Keep the run with maximum completed epochs or latest st_mtime
-                    if key not in all_runs or parsed["Epochs"] > all_runs[key]["Epochs"]:
-                        all_runs[key] = {**parsed, "RunFolder": run_path.name}
+    if runs_dir.exists():
+        for run_path in runs_dir.iterdir():
+            if run_path.is_dir():
+                parsed = parse_trained_run_results(run_path)
+                if parsed and parsed["Epochs"] > 0:
+                    name = run_path.name.lower()
+                    # Determine model and modality from folder name (e.g. casp_luna16_run8)
+                    parts = name.split("_")
+                    if len(parts) >= 2:
+                        model = parts[0].upper()
+                        modality = parts[1].upper()
+                        if modality == "X" and len(parts) >= 3 and parts[2] == "NODULE":
+                            modality = "X-NODULE"
+                        elif modality == "LUNA16":
+                            modality = "LUNA16"
+                        elif modality == "MRI":
+                            modality = "MRI"
+
+                        key = (model, modality)
+                        if key not in all_runs or parsed["Epochs"] > all_runs[key]["Epochs"]:
+                            all_runs[key] = {**parsed, "RunFolder": run_path.name}
+
+    detection_results_dir = runs_dir.parent.parent.parent / "Detection Results"
+    if detection_results_dir.exists():
+        folder_map = {
+            "1_YOLOv5_CASP_X_Nodule_SOTA": ("CASP", "X-NODULE"),
+            "2_YOLOv5_CASP_NIH_ChestXray_100Ep_SOTA": ("CASP", "NIH-CXR14"),
+            "3_YOLOv5_CASP_LUNA16_CT_Patches": ("CASP", "LUNA16"),
+            "4_Ablation_ASPP_Only": ("ASPP", "X-NODULE"),
+            "4_Ablation_Baseline_YOLOv5s": ("BASELINE", "X-NODULE"),
+            "4_Ablation_CBAM_Only": ("CBAM", "X-NODULE"),
+            "4_Ablation_CoT3_Only": ("CoT3", "X-NODULE"),
+        }
+        for folder_name, key in folder_map.items():
+            run_path = detection_results_dir / folder_name
+            if run_path.is_dir():
+                parsed = parse_trained_run_results(run_path)
+                if parsed and parsed["Epochs"] > 0 and key not in all_runs:
+                    all_runs[key] = {**parsed, "RunFolder": f"Detection Results/{folder_name}"}
 
     return all_runs
 
