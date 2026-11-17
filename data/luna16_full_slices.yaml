@@ -1,0 +1,6 @@
+path: H:/MyAI/Lung Nodule Detection/data/luna16_full_slices
+train: images/train
+val: images/val
+test: images/test
+nc: 1
+names: ['nodule']
