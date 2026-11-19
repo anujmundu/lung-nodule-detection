@@ -1,0 +1,8 @@
+# External Validation: VinDr-CXR (VinBigData) Nodule/Mass Benchmark
+path: D:/data/external_vindr_cxr
+train: images/val
+val: images/val
+test: images/val
+
+nc: 1
+names: ['nodule']
