@@ -1,0 +1,8 @@
+# External Validation: Lung-PET-CT-Dx (TCIA) CT Scan Benchmark
+path: D:/data/external_lung_pet_ct
+train: images/val
+val: images/val
+test: images/val
+
+nc: 1
+names: ['nodule']
