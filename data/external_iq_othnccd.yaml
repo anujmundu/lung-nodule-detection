@@ -1,0 +1,8 @@
+# External Validation: IQ-OTHNCCD Lung Dataset
+path: D:/data/external_iq_othnccd
+train: images/val
+val: images/val
+test: images/val
+
+nc: 1
+names: ['nodule']
