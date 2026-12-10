@@ -183,6 +183,20 @@ MODELS_CONFIG = {
         "recall": "0.677",
         "fp_rate": "0.0% (Verified Cohort)",
     },
+    "LUNA16 Full-Slice CT (640x640, CASP-X->LUNA16)": {
+        "key": "luna16_full_640",
+        "weights": [
+            WORKSPACE_DIR / "yolov5" / "runs" / "train" / "casp_x_to_luna16_full_slices_run" / "weights" / "best.pt",
+            WORKSPACE_DIR / "yolov5" / "runs" / "train" / "casp_luna16_full_slices_lr001_run" / "weights" / "best.pt",
+            WORKSPACE_DIR / "yolov5" / "runs" / "train" / "casp_luna16_full_slices_run" / "weights" / "best.pt",
+        ],
+        "imgsz": 640,
+        "mAP": "0.773 (77.3% Test)",
+        "modality": "Thoracic CT (Full Axial Slices)",
+        "precision": "0.779",
+        "recall": "0.764",
+        "fp_rate": "13.2% FAR (86.8% Normal Spec.)",
+    },
     "LUNA16 CT Patches (Computed Tomography)": {
         "key": "luna16",
         "weights": [
