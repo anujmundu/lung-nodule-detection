@@ -81,6 +81,17 @@ AVAILABLE_MODELS = {
         "default_imgsz": 640,
         "mAP50": 0.644,
     },
+    "luna16_full_640": {
+        "name": "YOLOv5-CASP (CASP-X -> LUNA16 Full-Slice CT, 640x640)",
+        "modality": "Thoracic CT (Full Axial Slices)",
+        "weights": [
+            WORKSPACE_DIR / "yolov5" / "runs" / "train" / "casp_x_to_luna16_full_slices_run" / "weights" / "best.pt",
+            WORKSPACE_DIR / "yolov5" / "runs" / "train" / "casp_luna16_full_slices_lr001_run" / "weights" / "best.pt",
+            WORKSPACE_DIR / "yolov5" / "runs" / "train" / "casp_luna16_full_slices_run" / "weights" / "best.pt",
+        ],
+        "default_imgsz": 640,
+        "mAP50": 0.773,
+    },
     "luna16_ct_sota": {
         "name": "YOLOv5-CASP (LUNA16 CT Patches)",
         "modality": "Computed Tomography (CT)",
