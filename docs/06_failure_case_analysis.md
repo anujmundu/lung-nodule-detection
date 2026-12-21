@@ -1,56 +1,50 @@
 # Chapter 6: Failure Case Analysis
 
-## 6.1 Overview
+## 6.1 Overview (CT and CXR Failure Modes)
 
-To evaluate model reliability and understand operational boundaries, an automated and manual failure case analysis was performed on the X-Nodule test dataset (201 images, 755 ground-truth annotated nodules).
-
----
-
-## 6.2 Evaluation Methodology
-
-Predicted bounding boxes were matched to ground-truth annotations using an Intersection over Union threshold ($\text{IoU} \ge 0.5$) and the Hungarian matching algorithm. Categorization rules:
-- **Correct Detection (TP)**: $\text{IoU} \ge 0.5$ matching ground truth.
-- **False Negative (FN)**: Ground truth nodule missed or predicted with $\text{IoU} < 0.5$.
-- **Misaligned Detection (MIS)**: Nodule detected ($\text{IoU} > 0.1$), but localization inaccuracy kept $\text{IoU} < 0.5$.
-- **False Positive (FP)**: Bounding box predicted on non-nodular anatomy.
+Error analysis covers both **full-slice thoracic CT generalization (`CASP-LUNA16-640`)**—placed first—and the **in-domain CXR failure categorization (`CASP-X` on `X-Nodule`)**.
 
 ---
 
-## 6.3 Failure Distribution (X-Nodule Test Set)
+## 6.2 Full-Slice Thoracic CT Failure Analysis (`CASP-LUNA16-640`)
 
-| Category | Count | Percentage |
-| :--- | :---: | :---: |
-| **Correct Detections (TP)** | 738 | **97.7%** |
-| **False Negatives (FN)** | 6 | **0.8%** |
-| **Misaligned Detections (MIS)** | 11 | **1.5%** |
-| **False Positives (FP)** | 0 | **0.0%** |
-| **Total Test Nodules** | 755 | 100.0% |
+Evaluated at `640×640`, `conf=0.25`, `NMS IoU=0.45`, and `match IoU=0.50`:
+
+| Dataset | Outcome Breakdown | Primary Observed Failure Modes |
+| :--- | :--- | :--- |
+| **Held-Out LUNA16 Test (`216` slices, `175` nodules)** | `CASP` scratch (`0.515` @`lr0=0.1` → `0.660` @`lr0=0.01`); **`CASP-X → LUNA16`: `0.773 mAP@0.5`** (`P=0.779`, `R=0.764`) | Sub-centimeter low-contrast parenchymal foci vs. dense vascular cross-sections (`42` negative slices tested). |
+| **Zero-Shot `Lung-PET-CT-Dx` (`1,200` slices, `1,214` nodules)** | Scratch `CASP`: `103` (`lr0=0.1`) / `126` (`lr0=0.01`) TP; **`CASP-X → LUNA16`: `214 TP / 373 FP / 1,000 FN`** (`P=0.3646`, `R=0.1763`, `F1=0.2376`) | **Scale mismatch on large tumor masses**: `LUNA16` trains primarily on small pulmonary nodules, so large invasive masses (e.g., `Lung_Dx-A0040`, see [`lung_pet_ct_detections.png`](../evaluation_results/casp_luna16_640/lung_pet_ct_detections.png)) can be missed even when adjacent nodules match at `IoU=0.85`; transfer from `CASP-X` doubled true-positive recall (`103 → 214 TP`). |
+| **Zero-Shot `IQ-OTHNCCD` Normal (`416` slices)** | `CASP-X → LUNA16`: `361 TN / 55 FP` (**`86.78%` Specificity**, `13.22%` FAR; vs. `84.13%` / `66 FP` for `Baseline-X → LUNA16`) | Dense hilar/mediastinal or apical fibrotic vascular structures triggering occasional high-confidence false alarms (e.g., `Normal case (212)`, `Conf=0.73` in [`iq_othnccd_normal_checks.png`](../evaluation_results/casp_luna16_640/iq_othnccd_normal_checks.png)). |
 
 ---
 
-## 6.4 False Negative Analysis (6 Missed Cases)
+## 6.3 X-Nodule Test Failure Categorization (`CASP-X`)
 
-Exhaustive breakdown of the 6 missed nodule cases:
+Evaluated across `201` positive test radiographs containing `755` ground-truth nodules (`0` healthy negative-control images in the X-Nodule test split) using Hungarian matching ($\text{IoU} \ge 0.50$):
 
-| Image ID | Nodule Size (px) | Anatomical Location | Contrast | Primary Root Cause |
+| Category | Count | Percentage | Definition |
+| :--- | :---: | :---: | :--- |
+| **Correct Detections (TP)** | 738 | **97.7%** | Matched ground truth ($\text{IoU} \ge 0.50$) |
+| **Misaligned Detections (MIS)** | 11 | **1.5%** | Localized near target ($0.10 < \text{IoU} < 0.50$) |
+| **False Negatives (FN)** | 6 | **0.8%** | Missed nodule ($\text{IoU} \le 0.10$) |
+| **False Positives (FP)** | 0 | **0.0%** | On the `201` positive X-Nodule test split *(external `VinDr-CXR` yields `1,008` FPs for `CASP-X`)* |
+| **Total Test Nodules** | **755** | **100.0%** | — |
+
+### 6.3.1 Exhaustive X-Nodule False Negatives (`6` Cases)
+| Image ID | Nodule Size (px) | Anatomical Location | Contrast | Root Cause |
 | :--- | :---: | :--- | :--- | :--- |
-| `00018003_002.jpg` | 3 px | Peripheral | Low | Extremely small nodule ($<5\text{ px}$) |
+| `00018003_002.jpg` | 3 px | Peripheral | Low | Extremely small target ($<5\text{ px}$) |
 | `00019643_013.jpg` | 4 px | Central | Very Low | Small size + faint contrast |
-| `00019682_000.jpg` | 3 px | Subpleural | Low | Subpleural border location |
-| `00022065_010.jpg` | 4 px | Peripheral | Medium | Rib bone shadow overlap |
-| `00024313_002.jpg` | 3 px | Central | Low | Extremely small nodule ($<5\text{ px}$) |
-| `00025448_001.jpg` | 5 px | Peripheral | Low | Lung boundary location |
+| `00019682_000.jpg` | 3 px | Subpleural | Low | Subpleural border obscuration |
+| `00022065_010.jpg` | 4 px | Peripheral | Medium | Rib shadow overlap |
+| `00024313_002.jpg` | 3 px | Central | Low | Extremely small target ($<5\text{ px}$) |
+| `00025448_001.jpg` | 5 px | Peripheral | Low | Lung boundary placement |
 
----
-
-## 6.5 Misaligned Detection Analysis (11 Misaligned Cases)
-
-Exhaustive breakdown of the 11 spatial misalignment cases:
-
+### 6.3.2 Exhaustive X-Nodule Spatial Misalignments (`11` Cases)
 | Image ID | Best IoU | Primary Cause | Secondary Cause |
 | :--- | :---: | :--- | :--- |
 | `00004523_012.jpg` | 0.42 | Irregular Shape | Spiculated margins |
-| `00008008_021.jpg` | 0.38 | Boundary Location | Coastal margin proximity |
+| `00008008_021.jpg` | 0.38 | Boundary Location | Costal margin proximity |
 | `00008897_002.jpg` | 0.45 | Irregular Shape | Spiculated margins |
 | `00010980_000.jpg` | 0.35 | Boundary Location | Subpleural position |
 | `00012973_008.jpg` | 0.41 | Boundary Location | Rib overlap |
@@ -63,20 +57,8 @@ Exhaustive breakdown of the 11 spatial misalignment cases:
 
 ---
 
-## 6.6 False Positive Comparison
+## 6.4 Mitigation Roadmap
 
-| Model Architecture | False Negatives | False Positives | Misaligned Detections |
-| :--- | :---: | :---: | :---: |
-| **Baseline YOLOv5s** | 47 (6.2%) | 23 | 28 (3.7%) |
-| **YOLOv5-CASP (Proposed)** | **6 (0.8%)** | **0 (0.0%)** | **11 (1.5%)** |
-
----
-
-## 6.7 Primary Failure Root Causes & Mitigation Roadmap
-
-1. **Tiny Nodule Resolution Limit ($<5\text{ px}$)**:
-   - *Mitigation*: Increase training image resolution to $1024 \times 1024$ or add a $P_2/4$ high-resolution detection head.
-2. **Subpleural & Lung Boundary Obscuration**:
-   - *Mitigation*: Integrate a dual-stage segmentation network providing a 4th input channel (binary lung field mask).
-3. **Spiculated & Irregular Boundaries**:
-   - *Mitigation*: Implement Rotated Bounding Box (OBB) detection heads to accommodate non-rectangular nodule geometries.
+1. **Broaden CT Lesion-Scale Coverage (`CASP-LUNA16-640`)**: Initialize CT training from `CASP-X` or `CASP-NIH` weights (transfer learning) or include larger tumor masses to improve recall on external cohorts like `Lung-PET-CT-Dx` without sacrificing `86.78%` normal-CT specificity.
+2. **Capture Sub-5px Nodules**: Scale resolution to `1024×1024` or add a `P2/4` high-resolution detection head.
+3. **Reduce Boundary & Shape Errors**: Incorporate lung-field segmentation masks and oriented bounding boxes (OBB) for spiculated subpleural lesions.
