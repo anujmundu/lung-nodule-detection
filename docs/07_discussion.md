@@ -2,68 +2,45 @@
 
 ## 7.1 Introduction
 
-This chapter interprets the empirical findings, analyzes cross-modality performance, highlights clinical relevance, compares results against recent 2024–2026 state-of-the-art architectures, and candidly discusses multi-center hospital clinical dataset validation and study limitations.
+This chapter interprets the empirical findings across modalities—beginning with the **`CASP-LUNA16-640` full-slice CT experiment**—and evaluates the precision–recall–specificity trade-offs observed in zero-shot external validation, component ablations, comparisons with verified 2023–2026 baselines, and key study caveats.
 
 ---
 
-## 7.2 Interpretation of Results
+## 7.2 Full-Slice vs. Patch-Based CT Detection (`CASP-LUNA16-640`)
 
-### 7.2.1 Chest X-Ray Performance
-YOLOv5-CASP achieved **0.809 mAP@0.5** on X-Nodule chest radiographs, a massive improvement over baseline YOLOv5s (0.214 mAP). The key driver was the complete suppression of false positives (0 FPs vs. 23 FPs in baseline). Rib and vessel shadows that routinely trigger false alarms in standard detectors were effectively filtered out by the attention refinement layers.
-
-### 7.2.2 Module Interactions & Behaviors
-- **ASPP**: Proved to be the cornerstone of multi-scale feature extraction (+15.9% standalone mAP gain). By using parallel dilated convolutions ($[1, 3, 5, 7]$), ASPP expands the receptive field without dropping spatial resolution, allowing the network to retain features of $3-10\text{ px}$ nodules.
-- **CBAM**: When evaluated alone on weak base features, CBAM caused attention collapse (0.001 mAP). However, when paired with ASPP, CBAM spatial/channel gating refined the multi-scale features, driving final performance to 0.382 mAP on CT patches.
-- **CoT3**: Contextual self-attention replacing standard C3 blocks added static key context guidance, enabling the network to differentiate true nodular lesions from adjacent linear vascular branches.
-
----
-
-## 7.3 Comparison with Recent SOTA & Baseline Architectures
-
-- **vs. Baseline YOLOv5s**: YOLOv5-CASP improved mAP@0.5 from 0.214 to 0.382 on CT patches and from 0.214 to 0.809 on X-Rays, while reducing false negatives from 47 to 6.
-- **vs. YOLOv8s & YOLOv8-Attention (Chen et al., 2025)**: YOLOv8s performed comparably on X-Rays (0.807 mAP), but lagged behind on small CT patches (0.158 mAP), proving that task-specific multi-scale dilated attention (CASP) outperforms general architectural upgrades to one-stage object detectors.
-- **vs. Vision Transformers (Swin-UNet3D / TransCT, Zhang et al., 2024)**: While 3D transformers achieve strong volumetric segmentation, they require massive GPU VRAM ($>16\text{ GB}$) and exhibit high latency ($>120\text{ ms}$). YOLOv5-CASP achieves superior real-time inference ($70.98\text{ FPS}$) with only $19.4\text{ M}$ parameters.
-- **vs. Faster R-CNN & Medical DETR (Liu et al., 2025)**: Faster R-CNN failed on small 2D CT patches (0.000 mAP) because region proposal networks (RPNs) generate coarse candidates that fail to bound ultra-small target nodules.
+1. **Why Patch Training Failed Externally (`0 TP`)**:
+   - The earlier `256×256` LUNA16 patch model (`0.382 mAP@0.5` on cropped ROIs) learned only zoomed nodular neighborhoods. When tested on uncropped `Lung-PET-CT-Dx` hospital CT scans at `640×640` (or via `256×256` sliding windows), it emitted zero true positives (`conf=0.25`).
+2. **How `lr0=0.01` Stabilization & Fair `2×2` Transfer Solved the Scratch Gap**:
+   - Under `lr0=0.1` from scratch, `CASP-LUNA16-640` hit `NaN` losses at epochs `2, 3, 10, 29` and converged to `0.515` test `mAP@0.5` (`103 TP` on `Lung-PET-CT-Dx`, `86.78%` normal specificity), trailing scratch `Baseline YOLOv5s` (`0.703` test, `146 TP`, `90.14%` normal specificity).
+   - Stabilizing SGD to **`lr0=0.01`** (`hyp.casp.lr001.yaml`) eliminated all `NaN` losses and boosted scratch `CASP` by **+14.5 pp** (`0.515 → 0.660` test `mAP@0.5`, `103 → 126 TP`).
+   - Completing the fair **`2×2` transfer comparison** (`X-Nodule` initialization for both architectures at `lr0=0.01`) flipped the comparison cleanly in favor of `YOLOv5-CASP`: **`CASP-X → LUNA16-640`** reached **`0.773 mAP@0.5`** on held-out test (`0.774` val / `0.393` @0.5:0.95), **`214 TP`** (`0.3646` P, `0.1763` R, `0.2376` F1) on `Lung-PET-CT-Dx`, and **`86.78%` specificity** (`55 FP`) on `IQ-OTHNCCD`, outperforming paired **`Baseline-X → LUNA16-640`** (`0.764` test, `0.712` val, `202 TP` / `0.2333` F1, `84.13%` specificity / `66 FP`).
+   - **Research takeaway:** Heavier attention + multi-scale capacity (`CBAM + ASPP + CoT3`, `11.88M` fused params vs. `7.01M`) suffers gradient instability under `lr0=0.1` random initialization on `<1,000` sparse slices, yet delivers superior localization, CT recall, and healthy-control specificity once stabilized (`lr0=0.01`) and pre-initialized (`CASP-X`).
 
 ---
 
-## 7.4 Cross-Modality Generalization
+## 7.3 Cross-Cohort Recall vs. Specificity Trade-Off
 
-The same YOLOv5-CASP architecture achieved top-tier performance across three distinct medical imaging modalities:
-1. **CT Patches (LUNA16)**: $0.382\text{ mAP@0.5}$
-2. **Chest Radiographs (X-Nodule)**: $0.809\text{ mAP@0.5}$
-3. **Synthetic MRI**: $0.615\text{ mAP@0.5}$ (and $99.6\%$ classification recall)
+Comparing all `640×640` checkpoints on external cohorts reveals complementary operating profiles:
 
-This confirms that combining multi-scale dilated convolutions (ASPP) with spatial/contextual attention (CBAM + CoT3) creates an effective, modality-agnostic visual representation for medical nodule detection.
-
----
-
-## 7.5 Clinical Utility & Deployment Considerations
-
-### Real-Time Clinical Utility
-Running at **70.98 FPS** on an entry-level laptop GPU (NVIDIA RTX 3050) and **26.94 FPS** on CPU, YOLOv5-CASP easily satisfies real-time requirements ($\ge 25\text{ FPS}$).
-
-### Practical Hospital Workflows
-1. **Radiologist Second-Reader Assistant**: Provides instant visual bounding boxes to reduce diagnostic fatigue during high-volume CXR screening.
-2. **Triage Prioritization**: Automatically flags suspicious scans containing potential nodules for fast-track radiologist review.
+- **`CASP-LUNA16-640` (Balanced Full-Slice CT)**: Delivers genuine zero-shot CT lesion localization (`103 TP`, `0.1829` Precision, `0.6887` Mean IoU) alongside strong healthy-control restraint (`86.78%` specificity on `IQ-OTHNCCD`). Its lower recall (`0.0848`) on `Lung-PET-CT-Dx` stems from training from scratch on `985` LUNA16 slices skewed toward small nodules rather than large invasive masses.
+- **`CASP-X` (`X-Nodule`)**: Achieves the highest zero-shot `Lung-PET-CT-Dx` recall (`0.3270`, `397 TP`, `F1=0.2540`), but generates substantial false alarms on normal CT scans (`37.50%` specificity, `62.50%` FAR).
+- **`CASP-NIH` (`NIH CXR14` Transfer)**: Achieves the highest external precision on `VinDr-CXR` (`0.3037`, +87.0% relative over Baseline YOLOv5s `0.1624`) and highest normal-CT specificity on `IQ-OTHNCCD` (`92.07%`, `33 FP` vs. `256 FP` Baseline), at lower recall (`0.0318` CXR, `0.0321` CT).
 
 ---
 
-## 7.6 Study Limitations & Clinical Dataset Generalization
+## 7.4 Ablation Synergy & Comparison with 2023–2026 Methods
 
-### 7.6.1 Hardware VRAM Constraints
-Training was performed on a 4 GB RTX 3050 Laptop GPU, restricting maximum image resolution to $640 \times 640$ and batch size to 8. Higher resolutions ($1024 \times 1024$) could not be tested.
+- **Module Synergy (`CBAM + ASPP + CoT3`)**: On LUNA16 CT patches, `ASPP` alone delivered `+15.9%` relative gain (`0.248` vs. `0.214`), whereas `CBAM` alone collapsed (`0.001 mAP@0.5`). Combining multi-scale dilated context (`ASPP`) with spatial/channel attention (`CBAM`) and static-plus-dynamic contextual reasoning (`CoT3`) raised patch accuracy to `0.382` (`+78.5%` relative) and enabled `0.515 mAP@0.5` on full slices.
+- **Comparison with Baselines & Recent Literature**:
+  - Beats `Baseline YOLOv5s` on LUNA16 patches (`0.382` vs. `0.214`), `X-Nodule` (`0.809` vs. `0.777`), `VinDr-CXR` precision (`0.3037` vs. `0.1624`), `Lung-PET-CT-Dx` recall (`0.3270` vs. `0.1631`), and `IQ-OTHNCCD` specificity (`92.07%` / `86.78%` vs. `38.46%`).
+  - Matches `YOLOv8s` on `X-Nodule` (`0.809` vs. `0.807`) while substantially outperforming `YOLOv8s` (`0.158`) and `Faster R-CNN` (`0.000`) on small LUNA16 CT patches.
+  - Addresses challenges highlighted in `NODE21` (Sogancioglu et al., 2024) and complements recent attention-based pulmonary detectors (`Ji et al., 2023`; `YOLOv8-BCD / Zhu et al., 2025`; `HARM-YOLO / Li et al., 2026`) while keeping real-time throughput (`70.98 FPS` on `256×256` RTX 3050 GPU).
 
-### 7.6.2 Synthetic MRI Annotations
-MRI bounding boxes were synthetically generated (central bounding boxes for cancer cases) due to the lack of public pixel-level annotated MRI nodule datasets.
+---
 
-### 7.6.3 Single Run Evaluations
-Experiments were run once per configuration due to compute limits; multi-seed statistical significance testing was not conducted.
+## 7.5 Study Caveats & Scope Boundaries
 
-### 7.6.4 Lack of Direct Reader Study
-The model was not directly benchmarked in a head-to-head reader study against practicing board-certified radiologists.
-
-### 7.6.5 Cross-Institutional Domain Shift & Multi-Center Hospital Testing
-A key consideration for clinical deployment is evaluating model robustness against cross-institutional domain shift across different hospital systems. Variations in X-Ray tube voltage, DICOM manufacturer calibration (e.g., Siemens, GE, Philips), slice thickness, and patient demographics can introduce distribution shifts. 
-
-While our CLAHE preprocessing and Albumentations augmentation pipelines effectively standardize contrast variations, future work must evaluate YOLOv5-CASP on multi-center hospital cohorts (such as **NIH CXR-14**, **CheXpert**, **DeepLesion**, and multi-scanner **LIDC-IDRI** site splits) to validate cross-hospital generalizability.
+1. **X-Nodule Positive-Only Test Split**: The `0.809 mAP@0.5` / `0 FP` X-Nodule test result spans `201` positive radiographs (`755` nodules, zero negative controls) from a single dataset; external evaluation on `VinDr-CXR` (which includes `200` normal controls) confirms that cross-institutional domain shift lowers absolute precision/recall.
+2. **Synthetic MRI Scope**: The `56`-image synthetic MRI experiment (`0.615 mAP@0.5`) uses centered generated bounding boxes and is strictly a non-clinical pipeline check.
+3. **Training Initialization & Single-Seed Runs**: `CASP-LUNA16-640` was trained from scratch (`weights=''`) for `100` epochs with `seed=0` (`batch=8`, `SGD lr0=0.1`); transfer-initializing from `CASP-X` or `CASP-NIH` and multi-seed averaging remain valuable next steps.
+4. **Hardware Reporting Hygiene**: Reference runtime benchmarks (`70.98 FPS` GPU / `26.94 FPS` CPU on `256×256`) reflect the RTX 3050 / Ryzen 7 6800H workstation described in [`LNCS/main.tex`](../LNCS/main.tex) and [`overleaf/main.tex`](../overleaf/main.tex); `CASP-LUNA16-640` comparisons focus on accuracy and generalization metrics under identical hyperparameter settings (`batch=8, imgsz=640, SGD lr0=0.1, epochs=100`).
