@@ -1,37 +1,24 @@
 # Chapter 8: Conclusion and Future Work
 
-## 8.1 Summary of Findings
+## 8.1 Overall Conclusion
 
-This research developed and validated **YOLOv5-CASP**, an enhanced single-stage object detection framework for lung nodule detection in multi-modality medical images. By integrating Convolutional Block Attention Module (**CBAM**), Atrous Spatial Pyramid Pooling (**ASPP**), and Contextual Transformer (**CoT3**) modules, the framework addresses key challenges including small nodule sizes, low contrast, and overlapping anatomical structures.
+This project designed, trained, and validated **YOLOv5-CASP** (`CBAM + ASPP + CoT3`) across thoracic CT and chest radiography, culminating in the **`CASP-LUNA16-640` full-slice CT pipeline** and zero-shot multi-cohort external benchmarking:
 
-### Key Performance Accomplishments:
-- **Chest Radiographs (X-Nodule)**: Achieved **0.809 mAP@0.5** (vs. 0.214 baseline) with **0.0% false positives**.
-- **CT Patches (LUNA16)**: Achieved **0.382 mAP@0.5** (vs. 0.214 baseline), a $+78.5\%$ relative improvement over standard YOLOv5s and outperforming recent Swin-UNet/YOLOv8 baselines.
-- **Inference Speed**: Reached **70.98 FPS** on an NVIDIA RTX 3050 GPU and **26.94 FPS** on an AMD Ryzen 7 CPU.
-
----
-
-## 8.2 Summary of Contributions
-
-1. **Integrated YOLOv5-CASP Architecture**: Designed a novel 31-layer detection network combining spatial attention, dilated multi-scale pooling, and contextual transformer self-attention.
-2. **Multi-Modality Validation**: Demonstrated generalization across CT patches, Chest X-Rays, and MRI scans.
-3. **Comprehensive Ablation Analysis**: Proven empirically that ASPP is the primary driver of multi-scale improvement (+15.9%), while full CASP integration produces a synergistic +78.5% boost.
-4. **Automated & Manual Failure Case Categorization**: Identified that 97.7% of nodules are correctly detected, with residual failures constrained to ultra-small size ($<5\text{ px}$) or subpleural boundary positions.
-5. **Open Reproducibility**: Released full codebase, PyTorch custom modules, model YAML configurations, preprocessing tools, and training scripts.
+1. **Full-Slice HU-Windowed CT + `2×2` Transfer Validation (`CASP-X → LUNA16-640`)**:
+   - Re-extracting `512×512` `-600/1500 HU` whole axial slices from LUNA16 (patient-disjoint `985 / 232 / 216` splits) solved the `0 TP` external transfer collapse of `256×256` CT patches.
+   - Stabilizing SGD to `lr0=0.01` eliminated `NaN` losses and boosted scratch `CASP` (`0.515 → 0.660` test `mAP@0.5`; `103 → 126 TP`).
+   - Under fair `X-Nodule` transfer initialization (`lr0=0.01`), **`CASP-X → LUNA16-640`** achieved **`0.773 mAP@0.5`** on held-out test (`0.774` val / `0.393` @0.5:0.95), **`214 TP`** (`0.3646` P, `0.1763` R, `0.2376` F1) on `Lung-PET-CT-Dx`, and **`86.78%` specificity** (`55 FP`) on `IQ-OTHNCCD`—outperforming paired **`Baseline-X → LUNA16-640`** (`0.764` test, `0.712` val, `202 TP`, `84.13%` specificity).
+2. **External Multi-Modal Generalization (`CASP-X` & `CASP-NIH`)**:
+   - `CASP-NIH` nearly doubled `VinDr-CXR` precision (`0.3037` vs. `0.1624` Baseline YOLOv5s) and achieved **`92.07%` specificity** on `IQ-OTHNCCD` Normal CT controls (vs. `38.46%` Baseline).
+   - `CASP-X` doubled zero-shot `Lung-PET-CT-Dx` recall (`0.3270` vs. `0.1631` Baseline), trading off normal-CT specificity (`37.50%`).
+3. **In-Domain Foundations & Real-Time Deployment**:
+   - `CBAM + ASPP + CoT3` improved LUNA16 CT patch detection by `+78.5%` relative (`0.382` vs. `0.214`), `CASP-X` achieved `0.809 mAP@0.5` on `X-Nodule` (`738 TP / 6 FN / 11 MIS / 0 FP`), `CASP-NIH` reached `0.644 mAP@0.5`, and `YOLOv5-CASP` ran at `70.98 FPS` (`256×256`) on an RTX 3050 GPU inside the interactive PACS workstation ([`app.py`](../app.py)).
 
 ---
 
-## 8.3 Future Work Directions
+## 8.2 Future Work Roadmap
 
-1. **Multi-Center Clinical Cohort Validation**:
-   - Conduct cross-hospital validation on multi-center clinical datasets (e.g., NIH CXR-14, CheXpert, DeepLesion, and multi-site LIDC-IDRI splits) to benchmark generalization against diverse scanner manufacturers, protocol variations, and patient demographics.
-2. **Higher Resolution & Small-Object Detection ($1024 \times 1024$)**:
-   - Scale input resolution from $640 \times 640$ to $1024 \times 1024$ and incorporate a high-resolution $P_2/4$ feature map detection head to capture nodules $<5\text{ pixels}$.
-3. **Lung Field Mask Input Channel**:
-   - Train a preliminary U-Net segmentation model to generate binary lung field masks and feed them as a 4th input channel to eliminate subpleural boundary misalignments.
-4. **Rotated Bounding Boxes (OBB)**:
-   - Transition from axis-aligned bounding boxes to oriented bounding boxes to fit spiculated and irregular nodule geometries better.
-5. **Self-Supervised Pre-Training**:
-   - Pre-train the CASP backbone on large unlabeled medical imaging archives using self-supervised contrastive learning (SimCLR/DINO).
-6. **Explainability & PACS Clinical Integration**:
-   - Integrate Grad-CAM/Eigen-CAM saliency visualizations into a web-based PACS viewer interface for clinical reader studies with practicing radiologists.
+1. **Transfer-Initialized `CASP-LUNA16-640`**: Fine-tune `CASP-LUNA16-640` starting from `CASP-NIH` or `CASP-X` weights (instead of `weights=''`) and tune confidence operating points (`0.15–0.25`) to raise `Lung-PET-CT-Dx` recall while retaining high normal-CT specificity.
+2. **Higher Input Resolution (`1024×1024`) & `P2/4` Head**: Use gradient checkpointing to detect sub-5px peripheral nodules missed at `640×640`.
+3. **Lung-Field Masking & Oriented Bounding Boxes (OBB)**: Reduce subpleural boundary misalignments and better fit irregular/spiculated lesions.
+4. **3-D Volumetric Multi-Slice Context & Clinical Reader Study**: Incorporate adjacent CT slice context (`2.5D/3D`) and conduct a prospective radiologist reader study on real clinical PACS cohorts.
