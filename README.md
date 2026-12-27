@@ -59,15 +59,13 @@ Unlike conventional object detectors that suffer high missed-detection rates ($1
 
 # 🚀 Repository Highlights
 
-✅ **Production-Grade Codebase**: Modular pipeline separating data preprocessing, architecture parsing, training, and evaluation.  
-✅ **Multi-Modal Dataset Support**: Built-in configs for X-Nodule (CXR), NIH ChestX-ray 14, LUNA16 CT patches, and Synthetic MRI.  
+✅ **Full-Slice CT Generalization (`CASP-X → LUNA16-640`)**: On `512×512` `-600/1500 HU` axial CT slices at `640×640`, stabilizing `lr0=0.01` lifted scratch `CASP` (`0.515 → 0.660` test `mAP@0.5`) and `X-Nodule` transfer reached **0.773 mAP@0.5** held-out test (`0.774` val / `0.393` @0.5:0.95), **214 zero-shot detections** (`0.2376` F1) on `Lung-PET-CT-Dx`, and **86.78% specificity** on `IQ-OTHNCCD` Normal CT controls—beating paired `Baseline-X → LUNA16-640` (`0.764` test, `0.712` val, `202 TP`, `84.13%` specificity).  
+✅ **Multi-Modal Dataset Support**: Built-in configs for `luna16_full_slices`, X-Nodule (CXR), NIH ChestX-ray 14, LUNA16 CT patches, external cohorts (`VinDr-CXR`, `Lung-PET-CT-Dx`, `IQ-OTHNCCD`), and synthetic MRI pipeline checks.  
 ✅ **Architectural Synergy**: Combines CBAM attention, ASPP dilated convolutions, and CoT3 transformer self-attention blocks.  
-✅ **Domain Transfer Learning**: 100-epoch NIH ChestX-ray 14 fine-tuning achieving **0.644 mAP@0.5** (+1211% gain over scratch).  
-✅ **Zero False Positive Rate**: **0 False Positives** on the 201-image X-Nodule test set (755 nodule instances).  
-✅ **Real-Time High Throughput**: Operates at **70.98 FPS** ($14.08\text{ ms}$) on consumer GPU (NVIDIA RTX 3050).  
-✅ **Automated Visualization Suite**: `generate_all_plots.py` renders all 30 thesis figures, PR curves, and failure breakdown charts.  
-✅ **Ablation Pipeline**: Automated evaluation scripts comparing Baseline YOLOv5s, CBAM-only, ASPP-only, CoT3-only, and YOLOv8s.  
-✅ **Publication & Thesis Ready**: Complete chapter documentation in `docs/` and organized outputs in `Detection Results/`.
+✅ **Domain Transfer Learning**: 100-epoch NIH ChestX-ray 14 fine-tuning achieving **0.644 mAP@0.5** (`0.431` mAP@0.5:0.95) and **92.07% specificity** on `IQ-OTHNCCD` Normal CT controls.  
+✅ **In-Domain X-Nodule Performance**: **0.809 mAP@0.5** (`738 TP / 6 FN / 11 MIS / 0 FP` across `201` positive test radiographs vs. `0.777` Baseline YOLOv5s).  
+✅ **Real-Time High Throughput**: Operates at **70.98 FPS** ($14.08\text{ ms}$) on RTX 3050 GPU (`256×256` benchmark).  
+✅ **Systematic Documentation**: Ordered chapter & external validation dossier starting in [`docs/README.md`](docs/README.md) and [`docs/master.md`](docs/master.md).
 
 ---
 
@@ -339,7 +337,7 @@ This framework is evaluated across **4 medical imaging datasets** covering compu
 - **Description**: Contains 2,015 frontal chest radiographs with expert radiologist bounding-box annotations for pulmonary nodules.
 - **Split**: 1,411 training images ($70\%$), 403 validation images ($20\%$), and 201 testing images ($10\%$, containing 755 ground-truth nodule instances).
 - **Target Location in Workspace**: `data/x_nodule/`
-- **Config File**: [`data/x_nodule_fixed.yaml`](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/data/x_nodule_fixed.yaml)
+- **Config File**: [`data/x_nodule_fixed.yaml`](data/x_nodule_fixed.yaml)
 
 ### 2. 🫁 NIH ChestX-ray 14 (Nodule & Mass Cohort)
 - **Official Source**: [NIH Clinical Center Open Box Archive](https://nihcc.app.box.com/v/ChestXray-NIHCC)
@@ -347,7 +345,7 @@ This framework is evaluated across **4 medical imaging datasets** covering compu
 - **Reference**: Wang et al., *"ChestX-ray8: Hospital-scale Chest X-ray Database and Benchmarks on Weakly-Supervised Classification and Localization of Common Thorax Diseases"*, IEEE CVPR 2017.
 - **Description**: Hospital-scale database of 112,120 frontal chest radiographs from 30,805 unique patients with disease labels, including the curated sub-cohort of annotated lung nodules/masses.
 - **Target Location in Workspace**: `data/nih_chestxray/` (filtered nodule images in `data/nih_chestxray/filtered_nodules/`)
-- **Config File**: [`data/nih_chestxray_nodules.yaml`](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/data/nih_chestxray_nodules.yaml)
+- **Config File**: [`data/nih_chestxray_nodules.yaml`](data/nih_chestxray_nodules.yaml)
 
 ### 3. 🎯 LUNA16 (LUng Nodule Analysis 2016) CT Challenge
 - **Official Source**: [LUNA16 Grand Challenge Data Portal](https://luna16.grand-challenge.org/Data/)
@@ -355,13 +353,13 @@ This framework is evaluated across **4 medical imaging datasets** covering compu
 - **Source Cohort**: LIDC-IDRI (The Cancer Imaging Archive)
 - **Description**: 888 thoracic computed tomography (CT) scans distributed in MetaImage (`.mhd` / `.raw`) format across 10 subsets (`subset0` to `subset9`), with 1,186 nodules measuring $\ge 3\text{mm}$ verified by at least 3 expert thoracic radiologists.
 - **Target Location in Workspace**: Raw data in `data/raw/`, extracted lung-windowed axial patches in `data/processed_patches/`.
-- **Config File**: [`data/luna16_patches.yaml`](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/data/luna16_patches.yaml)
+- **Config File**: [`data/luna16_patches.yaml`](data/luna16_patches.yaml)
 
 ### 4. 🧲 Lung Cancer MRI Images
 - **Official Source**: [Lung Cancer MRI Images on Kaggle](https://www.kaggle.com/datasets/xiaopengzhang12/lung-cancer-mri-images)
 - **Description**: 1,018 cross-sectional magnetic resonance imaging (MRI) slices covering benign, malignant, and normal cases. Used for cross-modality classification and 56-image synthetic bounding-box detection proof-of-concept.
 - **Target Location in Workspace**: `data/mri_detection_synthetic/`
-- **Config File**: [`data/mri_detection_synthetic.yaml`](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/data/mri_detection_synthetic.yaml)
+- **Config File**: [`data/mri_detection_synthetic.yaml`](data/mri_detection_synthetic.yaml)
 
 ---
 
@@ -462,22 +460,35 @@ python scratch/copy_detection_results.py
 
 # 📊 Experimental Results & Benchmarks
 
-### Complete 12-Model Performance Summary Table
+### Benchmark Performance Summary (`CASP-LUNA16-640` First)
 
-| Model & Modality Variant | Input Size | Epochs | mAP@0.5 | Precision | Recall | F1-Score | Params (M) | GFLOPs | Highlight |
+| Model & Modality Variant | Input Size | Epochs | mAP@0.5 | Precision | Recall | F1-Score | Params (M) | GFLOPs | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| **YOLOv5-CASP (X-Nodule Radiographs)** | $640\times 640$ | 100 | **0.809** | **0.792** | 0.708 | **0.748** | 19.4 | 25.7 | 🟩 Green (SOTA X-Ray, $0\text{ FP}$) |
-| **YOLOv5-CASP (NIH ChestX-ray 100-Ep)** | $640\times 640$ | 100 | **0.644** | **0.627** | **0.677** | **0.651** | 19.4 | 25.7 | 🟩 Green (NIH SOTA Transfer) |
-| **YOLOv5-CASP (Synthetic MRI)** | $640\times 640$ | 50 | **0.615** | 0.575 | **0.750** | 0.652 | 19.4 | 25.7 | 🟩 Green (MRI SOTA) |
-| **YOLOv5-CASP (LUNA16 CT Patches)** | $256\times 256$ | 300 | **0.382** | 0.492 | 0.527 | 0.509 | 19.4 | 25.7 | 🟩 Green (CT SOTA, $+79\%$) |
-| **YOLOv8s (X-Nodule Radiographs)** | $640\times 640$ | 100 | 0.807 | 0.752 | 0.739 | 0.745 | 11.1 | 28.4 | 🟦 Blue |
-| **YOLOv8s (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.158 | 0.225 | 0.297 | 0.256 | 11.1 | 28.4 | 🟦 Blue |
-| **ASPP Only (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.248 | 0.341 | 0.429 | 0.380 | 14.9 | 22.2 | 🟨 Yellow (Ablation $+16\%$) |
-| **CoT3 Only (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.205 | 0.202 | 0.341 | 0.254 | 11.6 | 19.5 | 🟨 Yellow (Ablation) |
-| **Baseline YOLOv5s (X-Nodule Radiographs)**| $640\times 640$ | 100 | 0.214 | 0.289 | 0.385 | 0.330 | 7.02 | 15.9 | 🟥 Red (Baseline) |
-| **Baseline YOLOv5s (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.214 | 0.289 | 0.385 | 0.330 | 7.02 | 15.9 | 🟥 Red (Baseline) |
-| **CBAM Only (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.001 | 0.001 | 0.264 | 0.002 | 7.18 | 16.0 | 🟥 Red (Ablation Collapse) |
-| **Faster R-CNN (MobileNetV2)** | $256\times 256$ | 300 | 0.000 | 0.000 | 0.000 | 0.000 | 30.0 | 35.0 | 🟥 Red (Two-Stage Anchor Error)|
+| **YOLOv5-CASP (`CASP-X → LUNA16-640` Transfer CT)** | $640\times 640$ | 100 | **0.773** | **0.779** | **0.764** | **0.771** | 11.88 *(fused)* | 19.7 | `lr0=0.01`; val `0.774` / `0.393`; `214 TP` external CT |
+| **Baseline YOLOv5s (`Baseline-X → LUNA16` Transfer CT)** | $640\times 640$ | 100 | 0.764 | 0.771 | 0.703 | 0.735 | 7.01 *(fused)* | 15.8 | `lr0=0.01`; val `0.712` / `0.372`; `202 TP` external CT |
+| **Baseline YOLOv5s (`LUNA16` Scratch Full CT)** | $640\times 640$ | 100 | 0.703 | 0.704 | 0.691 | 0.697 | 7.01 *(fused)* | 15.8 | `lr0=0.1`; `146 TP` external CT (`90.14%` Spec.) |
+| **YOLOv5-CASP (`CASP-LUNA16-640` Scratch, `lr0=0.01`)** | $640\times 640$ | 100 | 0.660 | 0.651 | 0.585 | 0.616 | 11.88 *(fused)* | 19.7 | Eliminated `NaN`s (`+14.5 pp` vs `lr0=0.1`; `126 TP`) |
+| **YOLOv5-CASP (`CASP-LUNA16-640` Scratch, `lr0=0.1`)** | $640\times 640$ | 100 | 0.515 | 0.523 | 0.503 | 0.513 | 11.88 *(fused)* | 19.7 | Initial full-slice run (`NaN`s in epochs 2,3,10,29; `103 TP`) |
+| **YOLOv5-CASP (`CASP-X` X-Nodule CXR)** | $640\times 640$ | 100 | **0.809** | **0.792** | 0.708 | **0.748** | 19.4 *(unfused)* | 25.7 | `201` positive test CXRs (`0` FP) |
+| **YOLOv5-CASP (`CASP-NIH` CXR14 Transfer)** | $640\times 640$ | 100 | **0.644** | **0.627** | **0.677** | **0.651** | 19.4 *(unfused)* | 25.7 | Transfer-learned from `CASP-X` |
+| **YOLOv5-CASP (LUNA16 CT Patches)** | $256\times 256$ | 300 | **0.382** | 0.492 | 0.527 | 0.509 | 19.4 *(unfused)* | 25.7 | Cropped ROI patches (`+78.5%` rel.) |
+| **YOLOv5-CASP (Synthetic MRI Check)** | $640\times 640$ | 50 | 0.615 | 0.575 | 0.750 | 0.652 | 19.4 *(unfused)* | 25.7 | Non-clinical centered-box pipeline check |
+| **YOLOv8s (X-Nodule Radiographs)** | $640\times 640$ | 100 | 0.807 | 0.752 | 0.739 | 0.745 | 11.1 | 28.4 | External baseline |
+| **YOLOv8s (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.158 | 0.225 | 0.297 | 0.256 | 11.1 | 28.4 | Degrades on small CT patches |
+| **ASPP Only (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.248 | 0.341 | 0.429 | 0.380 | 14.9 | 22.2 | Ablation (`+15.9%` rel.) |
+| **CoT3 Only (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.205 | 0.202 | 0.341 | 0.254 | 11.6 | 19.5 | Ablation |
+| **Baseline YOLOv5s (X-Nodule CXR)** | $640\times 640$ | 100 | 0.777 | 0.722 | 0.732 | 0.727 | 7.02 | 15.9 | Retrained X-Nodule baseline (`0.799` peak val) |
+| **Baseline YOLOv5s (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.214 | 0.289 | 0.385 | 0.330 | 7.02 | 15.9 | CT patch baseline |
+| **CBAM Only (LUNA16 CT Patches)** | $256\times 256$ | 300 | 0.001 | 0.001 | 0.264 | 0.002 | 7.18 | 16.0 | Attention collapse without ASPP |
+| **Faster R-CNN (MobileNetV2)** | $256\times 256$ | 300 | 0.000 | 0.000 | 0.000 | 0.000 | 30.0 | 35.0 | Fails on small ROI patches |
+
+### Zero-Shot External Cohort Generalization (`640×640`, `conf=0.25`, `match IoU=0.50`)
+
+- **Lung-PET-CT-Dx (`n=1,200` CT slices)**: **`CASP-X → LUNA16-640`** achieves **`214 TP`** (`0.3646` P, `0.1763` R, `0.2376` F1, `0.6828` IoU), outperforming paired `Baseline-X → LUNA16-640` (`202 TP`, `0.2333` F1), scratch `Baseline YOLOv5s` (`146 TP`), and scratch `CASP` (`103 TP` at `lr0=0.1`, `126 TP` at `lr0=0.01`); zero-shot `CASP-X` reaches `0.3270` Recall (`397 TP`, `0.2540` F1) at lower specificity.
+- **IQ-OTHNCCD Normal CT Controls (`n=416` slices)**: `CASP-NIH` achieves **`92.07%` specificity** (`33 FP`) and **`CASP-X → LUNA16-640`** achieves **`86.78%` specificity** (`55 FP`, vs. `84.13%` / `66 FP` for `Baseline-X → LUNA16-640` and `38.46%` / `256 FP` for CXR `Baseline YOLOv5s`).
+- **VinDr-CXR (`n=1,026` CXRs)**: `CASP-NIH` reaches **`0.3037` Precision** (`0.6646` IoU, `188 FP`) vs. `0.1624` Precision (`1,238 FP`) for Baseline YOLOv5s.
+
+See [`evaluation_results/casp_luna16_640/`](evaluation_results/casp_luna16_640/) and [`evaluation_results/EXTERNAL_VALIDATION_RESULTS.md`](evaluation_results/EXTERNAL_VALIDATION_RESULTS.md) for figures and CSV logs.
 
 ---
 
@@ -694,19 +705,23 @@ You can deploy this workstation for **100% Free** with a public URL:
 
 ---
 
-# 📖 Thesis Documentation
+# 📖 Documentation & Thesis Index
 
-Comprehensive chapter-by-chapter documentation extracted from the MCA thesis:
+Ordered documentation starting with **`CASP-LUNA16-640` full-slice CT**:
 
-- 📘 [01_introduction.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/01_introduction.md) – Background, Clinical Need, Challenges, Aim & Contributions
-- 📘 [02_literature_review.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/02_literature_review.md) – Traditional CAD, Deep Learning, One/Two-Stage Detectors, Attention & Transformers
-- 📘 [03_materials_and_methods.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/03_materials_and_methods.md) – Datasets, Preprocessing, YOLOv5-CASP Modules & Hyperparameters
-- 📘 [04_experimental_setup.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/04_experimental_setup.md) – Hardware/Software environment, Protocols & Reproducibility
-- 📘 [05_results_and_ablation.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/05_results_and_ablation.md) – Quantitative Results, Multi-modality metrics, Fine-grained Ablation & Benchmarks
-- 📘 [06_failure_case_analysis.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/06_failure_case_analysis.md) – Automated Hungarian matching & False Negative breakdown
-- 📘 [07_discussion.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/07_discussion.md) – Result interpretations, Module interaction dynamics & Clinical workflows
-- 📘 [08_conclusion_and_future_work.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/08_conclusion_and_future_work.md) – Summary of findings, Core contributions & Future roadmap
-- 📘 [appendix.md](file:///c:/Users/anujm/Desktop/Lung%20Nodule%20Detection/docs/appendix.md) – Complete `yolov5s-casp.yaml` listing, Training log samples & CSV schemas
+- 🗺️ [docs/README.md](docs/README.md) – Systematic reading order and quick-orientation index
+- 📘 [docs/master.md](docs/master.md) – Master Project Dossier (`CASP-LUNA16-640`, External Validation, Baselines & Architecture)
+- 📘 [01_introduction.md](docs/01_introduction.md) – Background, Clinical Need, Challenges, Aim & Contributions
+- 📘 [02_literature_review.md](docs/02_literature_review.md) – Classical CAD, Deep Learning, Attention & Verified 2023–2026 Studies
+- 📘 [03_materials_and_methods.md](docs/03_materials_and_methods.md) – Datasets (`luna16_full_slices` first), Preprocessing & YOLOv5-CASP Modules
+- 📘 [04_experimental_setup.md](docs/04_experimental_setup.md) – Shared Hyperparameters, Evaluation Protocols & Repository Layout
+- 📘 [05_results_and_ablation.md](docs/05_results_and_ablation.md) – Full-Slice CT, External Validation, Patch Ablation & CXR Results
+- 📘 [06_failure_case_analysis.md](docs/06_failure_case_analysis.md) – External CT Failure Modes & X-Nodule Hungarian Matching Breakdown
+- 📘 [07_discussion.md](docs/07_discussion.md) – Cross-Cohort Trade-offs, Ablation Synergy & Scope Caveats
+- 📘 [08_conclusion_and_future_work.md](docs/08_conclusion_and_future_work.md) – Overall Conclusion & Future Roadmap
+- 📘 [appendix.md](docs/appendix.md) – `yolov5s-casp.yaml`, `CASP-LUNA16-640` & `X-Nodule` Logs, and Tree
+- 🏗️ [system_workflow_and_architecture.md](docs/system_workflow_and_architecture.md) – Streamlit + FastAPI PACS Architecture
+- 📝 [response_to_reviewers.md](docs/response_to_reviewers.md) – Synchronized Reviewer #2 Response (Paper ID 716)
 
 ---
 
